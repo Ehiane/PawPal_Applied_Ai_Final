@@ -275,8 +275,7 @@ if st.session_state.owner:
                             pet_schedule.add_task(new_task)
                             st.success(f"✓ Task '{parsed['description']}' created for {parsed['pet_name']}!")
 
-                            # Clear all NL state to remove form
-                            st.session_state.nl_input = ""
+                            # Clear NL state (nl_input will reset on page refresh)
                             st.session_state.nl_conversation = []
                             st.session_state.nl_parsed_data = None
 
@@ -311,6 +310,8 @@ if st.session_state.owner:
                             else:
                                 st.info("✓ No scheduling conflicts with existing tasks!")
 
+                            # Refresh entire page to clear form and show updated schedule
+                            st.sleep(1)
                             st.rerun()
                         else:
                             st.error(f"No schedule found for {parsed['pet_name']}")
