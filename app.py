@@ -1,4 +1,5 @@
 import streamlit as st
+import time
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
 from pawpal_system import Owner, Pet, Schedule, Task, PriorityLevel, Frequency, Scheduler
@@ -311,7 +312,7 @@ if st.session_state.owner:
                                 st.info("✓ No scheduling conflicts with existing tasks!")
 
                             # Refresh entire page to clear form and show updated schedule
-                            st.sleep(1)
+                            time.sleep(1)
                             st.rerun()
                         else:
                             st.error(f"No schedule found for {parsed['pet_name']}")
