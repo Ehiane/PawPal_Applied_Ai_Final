@@ -138,7 +138,11 @@ if st.session_state.owner:
                 task_date = st.date_input("Date", value=datetime.now().date(), key="task_date_input")
 
             with col3:
-                task_time = st.time_input("Time (type or use picker)", value=datetime.now().time(), key="task_time_input")
+                time_str = st.text_input("Time (HH:MM)", value=datetime.now().strftime("%H:%M"), key="task_time_input", placeholder="08:30")
+                try:
+                    task_time = datetime.strptime(time_str, "%H:%M").time()
+                except ValueError:
+                    task_time = datetime.now().time()
 
             with col4:
                 task_duration = st.number_input("Duration (min)", min_value=1, max_value=240, value=30, key="task_duration_input")
@@ -196,6 +200,9 @@ if st.session_state.owner:
 
     # Display schedule
     st.subheader("Today's Schedule")
+
+    # Clear cache to ensure fresh conflict detection after reschedules
+    st.cache_data.clear()
 
     all_tasks = st.session_state.scheduler.get_all_tasks_for_owner(st.session_state.owner)
 
