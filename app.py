@@ -200,16 +200,22 @@ if st.session_state.owner:
                                 )
                                 parsed["priority"] = priority
 
-                        # Frequency field
-                        if not parsed.get("frequency") or parsed.get("frequency") is None:
-                            with form_cols[0]:
-                                frequency = st.selectbox(
-                                    "Frequency",
-                                    ["ONCE", "DAILY", "WEEKLY", "MONTHLY"],
-                                    index=0,
-                                    key="nl_frequency_input"
-                                )
-                                parsed["frequency"] = frequency
+                        # Frequency field - always editable
+                        with form_cols[0]:
+                            current_freq_index = 0
+                            if parsed.get("frequency"):
+                                freq_options = ["ONCE", "DAILY", "WEEKLY", "MONTHLY"]
+                                try:
+                                    current_freq_index = freq_options.index(parsed["frequency"])
+                                except ValueError:
+                                    current_freq_index = 0
+                            frequency = st.selectbox(
+                                "Frequency",
+                                ["ONCE", "DAILY", "WEEKLY", "MONTHLY"],
+                                index=current_freq_index,
+                                key="nl_frequency_input"
+                            )
+                            parsed["frequency"] = frequency
 
                         # Time field
                         if not parsed.get("time") or parsed.get("time") is None:
