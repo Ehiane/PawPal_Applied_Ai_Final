@@ -60,14 +60,34 @@ class NLTaskParser:
 
         return True, ""
 
+    def _extract_json_from_response(self, response: str) -> str:
+        """Remove markdown code blocks if present."""
+        if response.startswith("```"):
+            # Find the closing code block
+            end_marker = response.find("```", 3)
+            if end_marker != -1:
+                # Extract content between opening and closing markers
+                start = response.find("\n", 0) + 1  # Skip past opening ``` and language
+                if start == 0:  # No newline found
+                    start = 3
+                    # Skip language identifier if present
+                    if response[3:].startswith("json"):
+                        start = 7
+                content = response[start:end_marker].strip()
+                return content
+        return response
+
     def _is_task_relevant_response(self, response: str) -> bool:
         """
         Check if Claude's response is actually about the task parsing,
         not answering off-topic questions.
         """
+        # Remove markdown code blocks if present
+        clean_response = self._extract_json_from_response(response)
+
         # Check if response is valid JSON with expected fields
         try:
-            data = json.loads(response)
+            data = json.loads(clean_response)
             # Should have task-related fields
             required_fields = {"description", "pet_name", "date", "time", "duration", "priority", "frequency"}
             has_main_fields = any(field in data for field in required_fields)
@@ -109,7 +129,7 @@ class NLTaskParser:
 Available pets: {', '.join(pet_names)}{context}
 
 Extract from input:
-- description: what to do (e.g., "walk", "feed")
+- description: what to do (e.g., "walk", "feed", "run")
 - pet_name: which pet (use selected pet if clear)
 - date: YYYY-MM-DD (today is {datetime.now().strftime('%Y-%m-%d')})
 - time: HH:MM in 24-hour format
@@ -118,12 +138,10 @@ Extract from input:
 - frequency: ONCE/DAILY/WEEKLY/MONTHLY
 
 If any required field is missing or ambiguous, generate 1-2 clarifying questions.
-Return JSON with extracted fields AND a 'questions' array of missing info.
+Return ONLY valid JSON with extracted fields AND a 'questions' array. NO markdown, NO code blocks, NO extra text.
 
 Example response if missing time and duration:
-{{"description": "walk", "pet_name": "Fluffy", "date": "2026-08-03", "time": null,
-  "duration": null, "priority": "MEDIUM", "frequency": "ONCE",
-  "questions": ["What time tomorrow? (e.g., 9am, 14:30)", "How long? (in minutes)"]}}"""
+{{"description": "walk", "pet_name": "Fluffy", "date": "2026-08-03", "time": null, "duration": null, "priority": "MEDIUM", "frequency": "ONCE", "questions": ["What time tomorrow? (e.g., 9am, 14:30)", "How long? (in minutes)"]}}"""
 
         user_prompt = f"Parse and ask clarifying questions: {user_input}"
 
@@ -143,7 +161,9 @@ Example response if missing time and duration:
             if not self._is_task_relevant_response(text):
                 return None, [], "Response was not task-related. Please describe a pet care task."
 
-            data = json.loads(text)
+            # Extract JSON from potential markdown code blocks
+            clean_text = self._extract_json_from_response(text)
+            data = json.loads(clean_text)
             questions = data.pop("questions", [])
 
             # Validate pet name if provided
@@ -197,7 +217,7 @@ Current state: {current_state}
 
 Update the JSON with new info from user response. If still missing required fields, ask more questions.
 
-Return JSON with all updated fields and remaining 'questions' array."""
+Return ONLY valid JSON with updated fields and remaining 'questions' array. NO markdown code blocks, NO backticks, NO extra text."""
 
         user_prompt = f"User said: {user_response}"
 
@@ -213,7 +233,9 @@ Return JSON with all updated fields and remaining 'questions' array."""
             if not text:
                 return partial_data, [], "Claude did not respond with data"
 
-            data = json.loads(text)
+            # Extract JSON from potential markdown code blocks
+            clean_text = self._extract_json_from_response(text)
+            data = json.loads(clean_text)
             questions = data.pop("questions", [])
 
             # Merge with previous data
@@ -259,7 +281,7 @@ Return JSON with all updated fields and remaining 'questions' array."""
 Available pets: {', '.join(pet_names)}
 
 Extract:
-- description: what to do (e.g., "walk", "feed", "groom")
+- description: what to do (e.g., "walk", "feed", "groom", "run", "play")
 - pet_name: which pet (must match available list exactly)
 - date: YYYY-MM-DD (today is {datetime.now().strftime('%Y-%m-%d')})
 - time: HH:MM in 24-hour format
@@ -267,7 +289,7 @@ Extract:
 - priority: HIGH/MEDIUM/LOW (default MEDIUM)
 - frequency: ONCE/DAILY/WEEKLY/MONTHLY (default ONCE)
 
-Return ONLY valid JSON, no markdown or extra text."""
+Return ONLY valid JSON. NO markdown code blocks, NO backticks, NO extra text."""
 
         user_prompt = f"Parse this: {user_input}"
 
@@ -283,7 +305,9 @@ Return ONLY valid JSON, no markdown or extra text."""
             if not text:
                 return None
 
-            data = json.loads(text)
+            # Extract JSON from potential markdown code blocks
+            clean_text = self._extract_json_from_response(text)
+            data = json.loads(clean_text)
 
             # Validate pet name
             if data.get("pet_name") not in available_pets:
