@@ -1,6 +1,11 @@
 import streamlit as st
 from datetime import datetime, timedelta
+from dotenv import load_dotenv
 from pawpal_system import Owner, Pet, Schedule, Task, PriorityLevel, Frequency, Scheduler
+from agent import ConflictResolutionAgent
+
+# Load environment variables for API key
+load_dotenv()
 
 """
 PawPal+ Backend Integration Flow
@@ -189,38 +194,77 @@ if st.session_state.owner:
     all_tasks = st.session_state.scheduler.get_all_tasks_for_owner(st.session_state.owner)
 
     if all_tasks:
+        # Initialize agent for conflict resolution
+        agent = ConflictResolutionAgent(st.session_state.scheduler)
+
         # Check for conflicts and display warnings
         conflicts = st.session_state.scheduler.find_conflicts_for_owner(st.session_state.owner)
         if conflicts:
             st.warning(f"⚠️ **{len(conflicts)} scheduling conflict(s) detected!**")
-            with st.expander("View conflicts"):
-                for task1, task2 in conflicts:
+
+            # Get AI suggestions for same-pet conflicts
+            same_pet_suggestions = agent.resolve_conflicts_for_owner(st.session_state.owner)
+
+            with st.expander("View conflicts & AI suggestions"):
+                for idx, (task1, task2) in enumerate(conflicts):
                     overlap_start = max(task1.time, task2.time)
                     overlap_end = min(task1.get_end_time(), task2.get_end_time())
                     overlap_minutes = int((overlap_end - overlap_start).total_seconds() / 60)
+
                     st.write(
                         f"**{task1.pet.get_name()}** has conflicting tasks:\n"
                         f"- {task1.get_description()} @ {task1.time.strftime('%I:%M %p')} ({task1.duration} min)\n"
                         f"- {task2.get_description()} @ {task2.time.strftime('%I:%M %p')} ({task2.duration} min)\n"
                         f"Overlap: {overlap_minutes} minutes"
                     )
+
+                    # Display AI suggestion if available
+                    if idx < len(same_pet_suggestions):
+                        suggestion = same_pet_suggestions[idx]
+                        source_label = "🤖 API (Claude Haiku)" if suggestion.source == "api" else "⚙️ Fallback Rules"
+
+                        with st.container(border=True):
+                            st.markdown(f"**{source_label}** | Confidence: {suggestion.confidence:.0%}")
+                            st.write(f"**Recommendation:** {suggestion.recommended_action.replace('_', ' ').title()}")
+                            st.write(f"**Rationale:** {suggestion.rationale}")
+                            if suggestion.new_time_suggestion:
+                                st.write(f"**Suggested time:** {suggestion.new_time_suggestion}")
+                    st.divider()
             st.divider()
 
         # Check for owner-level conflicts (cross-pet availability)
         owner_level_conflicts = st.session_state.scheduler.find_owner_level_conflicts_for_owner(st.session_state.owner)
         if owner_level_conflicts:
             st.warning(f"⚠️ **{len(owner_level_conflicts)} owner availability conflict(s) detected!**")
-            with st.expander("View owner conflicts"):
-                for task1, task2 in owner_level_conflicts:
+
+            # Get AI suggestions for owner-level conflicts
+            owner_level_suggestions = agent.resolve_owner_level_conflicts(st.session_state.owner)
+
+            with st.expander("View owner conflicts & AI suggestions"):
+                for idx, (task1, task2) in enumerate(owner_level_conflicts):
                     overlap_start = max(task1.time, task2.time)
                     overlap_end = min(task1.get_end_time(), task2.get_end_time())
                     overlap_minutes = int((overlap_end - overlap_start).total_seconds() / 60)
+
                     st.write(
                         f"Owner is double-booked:\n"
                         f"- **{task1.pet.get_name()}**: {task1.get_description()} @ {task1.time.strftime('%I:%M %p')} ({task1.duration} min)\n"
                         f"- **{task2.pet.get_name()}**: {task2.get_description()} @ {task2.time.strftime('%I:%M %p')} ({task2.duration} min)\n"
                         f"Overlap: {overlap_minutes} minutes"
                     )
+
+                    # Display AI suggestion if available
+                    if idx < len(owner_level_suggestions):
+                        suggestion = owner_level_suggestions[idx]
+                        source_label = "🤖 API (Claude Haiku)" if suggestion.source == "api" else "⚙️ Fallback Rules"
+
+                        with st.container(border=True):
+                            st.markdown(f"**{source_label}** | Confidence: {suggestion.confidence:.0%}")
+                            st.write(f"**Recommendation:** {suggestion.recommended_action.replace('_', ' ').title()}")
+                            st.write(f"**Rationale:** {suggestion.rationale}")
+                            if suggestion.new_time_suggestion:
+                                st.write(f"**Suggested time:** {suggestion.new_time_suggestion}")
+                    st.divider()
             st.divider()
         # Sort tasks by time
         sorted_tasks = st.session_state.scheduler.get_tasks_sorted_by_time(all_tasks)
