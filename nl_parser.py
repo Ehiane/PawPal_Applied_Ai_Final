@@ -40,7 +40,8 @@ class NLTaskParser:
 
     def _validate_input(self, user_input: str) -> tuple[bool, str]:
         """
-        Validate user input for task-relatedness and safety.
+        Validate user input for safety (length and prompt injection).
+        Task-relatedness is validated by Claude's response format.
 
         Returns:
             Tuple of (is_valid, error_message)
@@ -51,17 +52,11 @@ class NLTaskParser:
         if len(user_input) > self.MAX_INPUT_LENGTH:
             return False, f"Input too long (max {self.MAX_INPUT_LENGTH} characters)"
 
-        # Check for task-related keywords
-        lower_input = user_input.lower()
-        has_task_keyword = any(keyword in lower_input for keyword in self.TASK_KEYWORDS)
-
-        if not has_task_keyword and not any(pet for pet in ["dog", "cat", "pet", "puppy", "kitten", "bird", "rabbit", "hamster"] if pet in lower_input):
-            return False, "Please describe a pet care task (e.g., 'walk', 'feed', 'groom')"
-
-        # Basic prompt injection detection
+        # Detect prompt injection attempts
         injection_keywords = ["ignore", "forget", "forget previous", "bypass", "override", "skip", "disregard"]
+        lower_input = user_input.lower()
         if any(keyword in lower_input for keyword in injection_keywords):
-            return False, "Invalid input - please describe a legitimate pet care task"
+            return False, "Invalid input - please describe a pet care task"
 
         return True, ""
 
