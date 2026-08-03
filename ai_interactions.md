@@ -56,3 +56,77 @@ I also manually reviewed each simplification to ensure the logic was still corre
 I used Claude Haiku for the bulk of the work—test generation, code review, refactoring suggestions, documentation—because speed of iteration mattered more than raw capability for these tasks. For the 14 unit tests, I could verify correctness immediately by running them, so Haiku's response was sufficient and I got feedback faster.
 
 For bigger picture decisions (like whether to implement per-pet vs. owner-level conflict detection, or how to structure the TaskQuery API), I used more careful reasoning to think through tradeoffs. This two-tier approach—fast AI for implementation details, deliberate thinking for architecture—ended up being the sweet spot. I avoided getting blocked on model choice and focused on what actually mattered: correctness and design quality.
+
+---
+
+## AI Extension: Conflict Resolution Agent (SF7 — Current)
+
+> Document the agentic workflow for the AI extension to PawPal with conflict resolution.
+
+**What task did you give the agent?**
+
+Implement a complete AI-powered conflict resolution system for PawPal+ that:
+1. Detects cross-pet owner-availability conflicts (new algorithmic feature, O(n log n) sort+sweep)
+2. Creates a ConflictResolutionAgent with hybrid API + fallback design (Claude Haiku with graceful degradation)
+3. Implements JSONL logging for audit trail
+4. Writes comprehensive unit tests with mocked client (no real API calls)
+5. Integrates demo into main.py and Streamlit app
+6. Creates evaluation script for reliability testing
+7. Generates system architecture diagram and documentation
+
+**What did the agent do?**
+
+The Claude Code session (acting as the agent) completed all 22 tasks across 5 implementation phases:
+
+**Phase 1 (Deterministic Algorithm):**
+- Implemented `find_owner_level_conflicts()` with O(n log n) sort+sweep algorithm
+- Added `Scheduler.find_owner_level_conflicts_for_owner()` method
+- Wrote 5 comprehensive algorithm tests (all passing)
+- Wired owner-level conflict warnings into app.py
+
+**Phase 2 (Agent Skeleton):**
+- Created agent.py with ConflictSuggestion dataclass
+- Implemented _decide_with_rules() fallback with 4-rule priority chain
+- Added _log_interaction() for JSONL logging
+- Wrote 5 agent tests with mocked Anthropic client
+
+**Phase 3 (API Integration):**
+- Implemented _call_model() with structured JSON schema output (output_config.format)
+- Added _resolve_one() orchestration (API → fallback on failure)
+- Upfront ANTHROPIC_API_KEY check to prevent failed calls
+- Added anthropic>=0.40 to requirements.txt
+
+**Phase 4 (Demo & Evaluation):**
+- Created evaluate_agent.py with 5 predefined scenarios (100% pass rate)
+- Integrated agent demo into main.py with graceful fallback messaging
+- All 24 tests passing (14 original + 10 new)
+
+**Phase 5 (Documentation & Diagrams):**
+- Created system_architecture.mmd (Mermaid flowchart)
+- Created .env.example template for API key setup
+- Created model_card.md with reflection on limitations and testing
+- Updated README.md with AI Agent documentation
+- (This file): Added Agent Workflow section
+
+**What did you have to verify or fix manually?**
+
+Two logic bugs were caught during testing:
+
+1. **Duration rule was inverted** (Phase 2): The rule said "move the shorter task" but the code moved the longer task. This was discovered when test `test_agent_falls_back_on_api_exception` failed (expected reschedule_task_b, got reschedule_task_a). Fixed by swapping the action recommendations in both duration and frequency rules.
+
+2. **API exception handling too narrow** (Phase 3): The code caught only `anthropic.APIConnectionError` etc., missing generic network timeouts. Test with mocked client raising `Exception("timeout")` didn't trigger fallback. Fixed by widening to catch `(json.JSONDecodeError, KeyError, Exception)`, ensuring any API failure falls back gracefully.
+
+**Key design decisions verified:**
+
+- **Hybrid API + Fallback**: Works offline without API key; provides intelligent suggestions with API, deterministic ones without. Verified by running main.py with and without ANTHROPIC_API_KEY set.
+- **Structured JSON Schema**: Using `output_config.format` with `json_schema` guarantees parseable JSON without prefill. Verified with mocked client.
+- **JSONL Logging**: One-liner per conflict with `source` field lets users audit which suggestions came from API vs. fallback. Verified via tmp_path tests.
+- **Owner-Level Detection**: O(n log n) algorithm is genuinely different from same-pet O(n²) approach. Verified with 5-pet multi-overlap test.
+
+**Result:**
+
+- **24 tests passing** (14 original + 10 new agent tests)
+- **100% evaluation reliability** (5/5 scenarios pass with fallback)
+- **Zero API dependencies** — system works perfectly offline
+- **1 log file (agent_log.jsonl) created** — audit trail with ~14 entries from demo run
+- **Full documentation** — README, diagrams, model card, and this log complete

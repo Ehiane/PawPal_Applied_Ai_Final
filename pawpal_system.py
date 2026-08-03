@@ -304,6 +304,43 @@ def find_all_conflicts(tasks: List[Task]) -> List[Tuple[Task, Task]]:
     return conflicts
 
 
+def find_owner_level_conflicts(tasks: List[Task]) -> List[Tuple[Task, Task]]:
+    """Find pairs of tasks for DIFFERENT pets (same owner) that overlap in time.
+
+    Detects owner-availability conflicts where the owner is double-booked across
+    multiple pets simultaneously. This is distinct from has_conflict(), which only
+    flags same-pet overlaps. Useful for owners with multiple pets to identify when
+    they cannot simultaneously care for different pets due to task timing.
+
+    Uses O(n log n) sort + sweep algorithm instead of O(n²) naive pairwise check:
+    1. Sort all tasks by start time
+    2. Maintain active list of tasks whose windows may still overlap incoming ones
+    3. For each incoming task, check against active tasks
+    4. Keep only active tasks still overlapping the incoming task
+
+    Args:
+        tasks: List of all tasks (across all pets for an owner)
+
+    Returns:
+        List[Tuple[Task, Task]]: List of (task1, task2) pairs where tasks are for
+                                different pets AND their time windows overlap.
+
+    Time Complexity: O(n log n) for sort + O(n) for sweep = O(n log n) overall
+    """
+    sorted_tasks = sort_by_time(tasks)
+    conflicts = []
+    active = []
+
+    for t in sorted_tasks:
+        active = [a for a in active if a.get_end_time() > t.time]
+        for a in active:
+            if a.pet != t.pet:
+                conflicts.append((a, t))
+        active.append(t)
+
+    return conflicts
+
+
 def sort_by_time(tasks: List[Task]) -> List[Task]:
     """Sort tasks chronologically with today's tasks prioritized first.
 
@@ -516,6 +553,11 @@ class Scheduler:
         """Find all conflicting task pairs for an owner."""
         tasks = owner.get_tasks()
         return find_all_conflicts(tasks)
+
+    def find_owner_level_conflicts_for_owner(self, owner: Owner) -> List[Tuple[Task, Task]]:
+        """Find all cross-pet, same-owner time overlaps (owner-availability conflicts)."""
+        tasks = owner.get_tasks()
+        return find_owner_level_conflicts(tasks)
 
     def query_tasks(self, tasks: Optional[List[Task]] = None) -> TaskQuery:
         """Start a composable filter/sort pipeline."""

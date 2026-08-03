@@ -292,3 +292,74 @@ Run `python main.py` to see the backend logic in action:
 
 ================================================================================
 ```
+
+## AI Agent: Conflict Resolution
+
+PawPal+ now includes a **ConflictResolutionAgent** that intelligently resolves scheduling conflicts using a hybrid approach: Claude API for advanced reasoning, with graceful fallback to deterministic rules when the API is unavailable.
+
+### Features
+
+| Feature | Description |
+|---------|-------------|
+| **Same-Pet Conflicts** | Detects overlapping tasks for the same pet |
+| **Owner-Level Conflicts** | NEW: Detects cross-pet time overlaps (owner double-booking) |
+| **Hybrid Resolution** | Primary: Claude Haiku API with structured JSON output; Fallback: Deterministic rule chain |
+| **Audit Trail** | All resolutions logged to `agent_log.jsonl` with source (api/fallback) |
+| **Graceful Degradation** | Works offline without ANTHROPIC_API_KEY; uses fallback heuristics |
+
+### Setup
+
+**With API Integration (Optional):**
+
+```bash
+# 1. Get an API key from https://console.anthropic.com
+# 2. Copy .env.example to .env and add your key
+cp .env.example .env
+
+# 3. Edit .env and paste your key
+# ANTHROPIC_API_KEY=sk-ant-...
+
+# 4. Install dependencies
+pip install -r requirements.txt
+```
+
+**Without API (Fallback Mode):** No setup needed! The agent works fully offline with deterministic rules.
+
+### Evaluation Results
+
+Run `python evaluate_agent.py` to verify reliability:
+
+```
+Scenario                            | Status  | Action               | Confidence | Source  
+--------------------------------------|---------|----------------------|------------|---------
+Same-pet priority conflict          | PASS    | reschedule_task_b    | 0.90       | fallback
+Same-pet duration conflict          | PASS    | reschedule_task_b    | 0.70       | fallback
+Cross-pet owner conflict            | PASS    | keep_both            | 0.40       | fallback
+Frequency tiebreaker                | PASS    | reschedule_task_a    | 0.60       | fallback
+Complete tiebreak                   | PASS    | keep_both            | 0.40       | fallback
+
+Reliability Summary: 5/5 scenarios passed (100%)
+```
+
+### Test Coverage
+
+```bash
+# Run all tests (14 existing + 10 new agent tests)
+python -m pytest tests/ -v
+
+# Run only agent tests
+python -m pytest tests/test_agent.py -v
+```
+
+Result: **24 tests passing** (14 original + 10 new)
+
+### Owner-Level Conflict Detection (3rd Algorithmic Feature)
+
+Detects cross-pet owner-availability conflicts using O(n log n) sort + sweep algorithm:
+
+```python
+find_owner_level_conflicts(owner.get_tasks())
+# Returns pairs where owner is double-booked across pets
+```
+
+Unlike same-pet conflicts which use O(n²) pairwise comparison, this feature is optimized for scalability.

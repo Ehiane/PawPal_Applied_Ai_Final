@@ -4,6 +4,7 @@ from pawpal_system import (
     Owner, Pet, Schedule, Task, PriorityLevel, Frequency, Scheduler,
     has_conflict, expand_recurring_task, find_all_conflicts, sort_by_time, TaskQuery
 )
+from agent import ConflictResolutionAgent
 
 
 def print_schedule_header():
@@ -256,6 +257,56 @@ def print_composable_filters(scheduler: Scheduler, owner: Owner):
     print()
 
 
+def print_agent_conflict_resolution(scheduler: Scheduler, owner: Owner):
+    """Demonstrate AI agent conflict resolution with API + fallback hybrid design."""
+    print("\n" + "=" * 80)
+    print("""
+    +===============================================================+
+    |            AI AGENT: CONFLICT RESOLUTION                      |
+    +===============================================================+
+    """)
+    print("=" * 80 + "\n")
+
+    try:
+        agent = ConflictResolutionAgent(scheduler)
+
+        if agent.client is None:
+            print("[INFO] ANTHROPIC_API_KEY not set - using deterministic fallback resolver\n")
+        else:
+            print("[INFO] Using Claude Haiku with API integration\n")
+
+        same_pet_suggestions = agent.resolve_conflicts_for_owner(owner)
+        owner_level_suggestions = agent.resolve_owner_level_conflicts(owner)
+
+        all_suggestions = same_pet_suggestions + owner_level_suggestions
+
+        if not all_suggestions:
+            print("[OK] No conflicts detected - schedule is optimal!\n")
+        else:
+            print(f"Analyzed {len(all_suggestions)} conflict(s):\n")
+
+            for i, suggestion in enumerate(all_suggestions, 1):
+                scope_label = "Same-pet" if suggestion.scope == "pet" else "Cross-pet (owner)"
+                source_label = "API" if suggestion.source == "api" else "Fallback"
+
+                print(f"  {i}. [{scope_label}] [{source_label}] Confidence: {suggestion.confidence:.1%}")
+                print(f"     Recommendation: {suggestion.recommended_action}")
+                print(f"     Rationale: {suggestion.rationale}")
+                if suggestion.new_time_suggestion:
+                    print(f"     Suggested new time: {suggestion.new_time_suggestion}")
+                print()
+
+        import os
+        if os.path.exists("agent_log.jsonl"):
+            with open("agent_log.jsonl") as f:
+                lines = f.readlines()
+            print(f"Log file: agent_log.jsonl ({len(lines)} entries)")
+        print()
+
+    except Exception as e:
+        print(f"[ERROR] Agent unavailable: {e}\n")
+
+
 def main():
     # Create an owner
     owner = Owner(name="Alice Johnson")
@@ -389,6 +440,9 @@ def main():
 
     # IMPROVEMENT #2: Conflict Detection
     print_conflict_detection(scheduler, owner)
+
+    # AI AGENT: Conflict Resolution with API + Fallback
+    print_agent_conflict_resolution(scheduler, owner)
 
     # IMPROVEMENT #3: Composable Filters/Sorting
     print_composable_filters(scheduler, owner)

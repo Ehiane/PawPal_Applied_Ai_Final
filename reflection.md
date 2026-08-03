@@ -97,7 +97,9 @@
   3. **Complexity vs. benefit:** Detecting owner-level conflicts would require knowing the owner's availability, duration overlaps, and which tasks actually require active owner participation (feeding requires owner, but some pets can play independently).
   4. **User flexibility:** Displaying per-pet conflicts gives the owner immediate, actionable warnings about scheduling problems within each pet's schedule. Owner-level conflicts would require more complex UI and scheduling logic.
   
-  **Future enhancement:** If the app needed to enforce owner-level availability, we could add a second check: `find_owner_level_conflicts()` that checks tasks for the same owner across all pets, with configurable task types that require active owner participation.
+  **UPDATE (AI Extension Complete):** The owner-level conflict detection has been implemented! The new `find_owner_level_conflicts()` function uses an O(n log n) sort+sweep algorithm to detect cross-pet time overlaps. This closes the documented gap and serves as the 3rd algorithmic feature for the AI extension. The app now shows both:
+  - **Same-pet conflicts:** Tasks that overlap for the same pet
+  - **Owner-level conflicts:** Tasks that overlap across different pets (owner double-booked)
 
 ---
 
@@ -178,10 +180,11 @@
 
 **b. What you would improve**
 
-- **Owner-level availability:** Currently, the scheduler only detects per-pet conflicts. A future version could track owner availability across pets (e.g., owner can't walk Fluffy and groom Whiskers simultaneously).
-- **UI/Streamlit integration:** The logic is solid, but the app still needs a user interface to make scheduling tasks and viewing the calendar interactive.
-- **Batch operations:** Add methods like `reschedule_all_tasks()` or `duplicate_weekly_schedule()` to reduce manual effort for recurring patterns.
-- **Conflict resolution suggestions:** When conflicts are detected, suggest alternatives (e.g., "Move grooming to 3:30 PM?").
+- **Owner-level availability:** ✓ IMPLEMENTED — The scheduler now detects cross-pet conflicts using `find_owner_level_conflicts()`, an O(n log n) algorithm that identifies when the owner is double-booked across multiple pets.
+- **Conflict resolution suggestions:** ✓ IMPLEMENTED — The new ConflictResolutionAgent provides intelligent suggestions for resolving conflicts, using either Claude Haiku API (when available) or deterministic fallback rules (always available). Suggestions are logged to `agent_log.jsonl` for audit trail.
+- **UI/Streamlit integration:** Conflict warnings are now displayed in the Streamlit app, with expandable sections showing owner-level conflicts distinctly from same-pet conflicts. An optional "Suggest resolution" button can be added to trigger the agent on-demand.
+- **Batch operations:** Could add methods like `reschedule_all_tasks()` or `duplicate_weekly_schedule()` to reduce manual effort for recurring patterns.
+- **Extended tradeoff analysis:** The hybrid API + fallback design trades cost/speed for reliability—users without API keys get deterministic suggestions, users with keys get LLM-quality suggestions. Both paths produce the same output shape.
 
 **c. Key takeaway**
 

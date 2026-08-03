@@ -1,0 +1,40 @@
+flowchart TD
+    A["Owner/Pet/Task Input Data"] --> B["Scheduler<br/>(Find Conflicts)"]
+
+    B --> C["Same-Pet<br/>Conflict Detection<br/>(find_all_conflicts)"]
+    B --> D["Owner-Level<br/>Conflict Detection<br/>(find_owner_level_conflicts)"]
+
+    C --> E["ConflictResolutionAgent"]
+    D --> E
+
+    E --> F{"ANTHROPIC_API_KEY<br/>Configured?"}
+
+    F -->|Yes| G["Claude Haiku API<br/>with Structured JSON<br/>output_config.format"]
+    F -->|No| H["Deterministic<br/>Rule-Based Fallback<br/>Priority/Duration/Freq"]
+
+    G -->|Success| I["ConflictSuggestion<br/>source='api'"]
+    G -->|Failure| H
+    H --> J["ConflictSuggestion<br/>source='fallback'"]
+
+    I --> K["JSONL Logging<br/>(agent_log.jsonl)<br/>Audit Trail"]
+    J --> K
+
+    K --> L["Output Interfaces"]
+
+    L --> M["CLI Demo<br/>(main.py)"]
+    L --> N["Streamlit UI<br/>(app.py)"]
+    L --> O["Evaluation Script<br/>(evaluate_agent.py)"]
+
+    M --> P["Testing &<br/>Verification"]
+    O --> P
+
+    P --> Q["pytest<br/>24 tests"]
+    P --> R["Reliability<br/>Summary"]
+
+    style G fill:#4CAF50,color:#fff
+    style H fill:#2196F3,color:#fff
+    style I fill:#FF9800,color:#fff
+    style J fill:#FF9800,color:#fff
+    style K fill:#9C27B0,color:#fff
+    style Q fill:#2196F3,color:#fff
+    style R fill:#2196F3,color:#fff
