@@ -164,39 +164,73 @@ if st.session_state.owner:
                     if questions:
                         st.session_state.nl_conversation.append({"role": "assistant", "questions": questions})
 
-            # Display conversation
-            if st.session_state.get("nl_conversation"):
-                st.markdown("### Smart Task Creation")
+            # Display clarifying form if we have parsed data and questions
+            if st.session_state.get("nl_conversation") and st.session_state.get("nl_parsed_data"):
+                parsed = st.session_state.nl_parsed_data
+                last_msg = st.session_state.nl_conversation[-1] if st.session_state.nl_conversation else {}
 
-                for msg in st.session_state.nl_conversation:
-                    if msg["role"] == "assistant":
-                        if "questions" in msg:
-                            for question in msg["questions"]:
-                                st.info(f"❓ {question}")
+                if last_msg.get("questions"):
+                    st.markdown("### Complete the Task Details")
+                    st.markdown("Fill in any missing information:")
 
-            # Get user response to clarifying questions
-            if st.session_state.get("nl_conversation") and len(st.session_state.nl_conversation[-1].get("questions", [])) > 0:
-                user_clarification = st.text_input(
-                    "Your response:",
-                    placeholder="e.g., '9am', '30 minutes', 'high priority', 'daily'",
-                    key="nl_clarification"
-                )
+                    # Create a form for missing fields
+                    with st.form("nl_clarification_form"):
+                        form_cols = st.columns(2)
 
-                if user_clarification:
-                    # Refine based on response
-                    refined, new_questions, error = parser.refine_with_response(
-                        st.session_state.nl_parsed_data or {},
-                        user_clarification,
-                        pet_names
-                    )
+                        # Duration field
+                        if not parsed.get("duration") or parsed.get("duration") is None:
+                            with form_cols[0]:
+                                duration = st.number_input(
+                                    "Duration (minutes)",
+                                    min_value=1,
+                                    max_value=240,
+                                    value=30,
+                                    key="nl_duration_input"
+                                )
+                                parsed["duration"] = duration
 
-                    if error:
-                        st.error(f"❌ {error}")
-                    else:
-                        st.session_state.nl_parsed_data = refined
-                        st.session_state.nl_conversation.append({"role": "user", "content": user_clarification})
-                        st.session_state.nl_conversation.append({"role": "assistant", "questions": new_questions})
-                        st.rerun()
+                        # Priority field
+                        if not parsed.get("priority") or parsed.get("priority") is None:
+                            with form_cols[1]:
+                                priority = st.selectbox(
+                                    "Priority",
+                                    ["HIGH", "MEDIUM", "LOW"],
+                                    index=1,
+                                    key="nl_priority_input"
+                                )
+                                parsed["priority"] = priority
+
+                        # Frequency field
+                        if not parsed.get("frequency") or parsed.get("frequency") is None:
+                            with form_cols[0]:
+                                frequency = st.selectbox(
+                                    "Frequency",
+                                    ["ONCE", "DAILY", "WEEKLY", "MONTHLY"],
+                                    index=0,
+                                    key="nl_frequency_input"
+                                )
+                                parsed["frequency"] = frequency
+
+                        # Time field
+                        if not parsed.get("time") or parsed.get("time") is None:
+                            with form_cols[1]:
+                                time_str = st.text_input(
+                                    "Time (HH:MM)",
+                                    value="09:00",
+                                    key="nl_time_input"
+                                )
+                                try:
+                                    parsed["time"] = datetime.strptime(time_str, "%H:%M").time()
+                                except ValueError:
+                                    st.error("Invalid time format. Use HH:MM")
+
+                        # Submit button
+                        submitted = st.form_submit_button("✓ Confirm Task Details", use_container_width=True)
+
+                        if submitted:
+                            st.session_state.nl_parsed_data = parsed
+                            st.session_state.nl_conversation.append({"role": "user", "content": "Confirmed"})
+                            st.rerun()
 
             # Show parsed result
             parsed = st.session_state.get("nl_parsed_data")
