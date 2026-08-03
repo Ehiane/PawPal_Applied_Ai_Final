@@ -2,6 +2,17 @@
 
 You are building **PawPal+**, a Streamlit app that helps a pet owner plan care tasks for their pet.
 
+## 🎥 Demo Video
+
+Watch the full feature demonstration: **https://youtu.be/9bPyfhJGCoQ** (unlisted)
+
+The video shows:
+- Natural language task creation
+- AI-powered conflict detection
+- Weighted prioritization in action
+- Streamlit UI walkthrough
+- Multi-pet scheduling
+
 ## 🎉 Final Project Updates
 
 This project has been significantly enhanced with AI-powered features, intelligent scheduling, and comprehensive testing:
