@@ -119,15 +119,142 @@ Your final app should:
 
 ## Getting started
 
-### Setup
+### Quick Start for Graders (5 minutes)
+
+**Option 1: Run without API (Fallback mode - works immediately)**
 
 ```bash
+# 1. Clone or extract project
+cd pawpal
+
+# 2. Create virtual environment
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
+
+# 3. Install dependencies
+pip install -r requirements.txt
+
+# 4. Run tests (32 tests pass)
+python -m pytest tests/ -v
+
+# 5. Launch Streamlit app
+streamlit run app.py
+```
+
+The app works fully offline in fallback mode with deterministic conflict resolution rules.
+
+---
+
+**Option 2: Run with Claude Haiku API (Full AI features)**
+
+To use the optional Claude Haiku integration for AI-powered conflict resolution:
+
+#### Step 1: Get an API Key from Anthropic Console
+
+1. Go to: **https://console.anthropic.com/account/keys**
+2. Sign up for a free Anthropic account (if needed)
+3. Click **"Create Key"** button
+4. Copy the generated API key (starts with `sk-ant-`)
+5. **Keep this secret!** Don't share or commit it
+
+#### Step 2: Add API Key to Project
+
+```bash
+# Copy the example file
+cp .env.example .env
+
+# Edit .env file and paste your key:
+# ANTHROPIC_API_KEY=sk-ant-[your-key-here]
+```
+
+Or set environment variable directly:
+```bash
+export ANTHROPIC_API_KEY=sk-ant-[your-key-here]  # Linux/Mac
+set ANTHROPIC_API_KEY=sk-ant-[your-key-here]    # Windows
+```
+
+#### Step 3: Run with API
+
+```bash
+# Tests run in fallback mode by default
+python -m pytest tests/ -v
+
+# Streamlit app uses API when available, falls back if unavailable
+streamlit run app.py
+```
+
+---
+
+### File Structure for Graders
+
+```
+pawpal/
+├── app.py                          # Main Streamlit application
+├── pawpal_system.py                # Core scheduling logic (Owner, Pet, Task, Schedule, Scheduler)
+├── agent.py                        # ConflictResolutionAgent with weighted prioritization
+├── nl_parser.py                    # Natural Language Task Parser with security validation
+├── main.py                         # Backend demo (python main.py)
+├── evaluate_agent.py               # Agent evaluation script (python evaluate_agent.py)
+├── requirements.txt                # Python dependencies
+├── .env.example                    # API key template (copy to .env)
+├── README.md                       # This file
+└── tests/
+    ├── test_pawpal.py              # 14 core scheduling tests
+    ├── test_agent.py               # 10 AI agent tests
+    └── test_multi_pet_scheduling.py # 8 multi-pet scenario tests
+```
+
+---
+
+### Grading Checklist
+
+- [ ] **Clone/extract project** - All files present
+- [ ] **Install dependencies** - `pip install -r requirements.txt`
+- [ ] **Run tests** - `python -m pytest tests/ -v` → **32/32 pass** ✅
+- [ ] **View test coverage** - Check `tests/` folder (14 + 10 + 8 tests)
+- [ ] **Launch Streamlit** - `streamlit run app.py` 
+- [ ] **Test form-based input** - Add pet, create tasks via form
+- [ ] **Test NL input** - Switch to "Natural Language" mode, describe task
+- [ ] **Test conflict detection** - Create overlapping tasks, see AI suggestions
+- [ ] **Test with API** (optional) - Set ANTHROPIC_API_KEY in .env for Claude Haiku
+- [ ] **View reproducible evidence** - See "Reproducible Execution Evidence" section in README
+
+---
+
+### Troubleshooting for Graders
+
+**Q: Tests fail with ImportError?**
+```bash
+# Make sure you're in the virtual environment
+source .venv/bin/activate  # Linux/Mac
+.venv\Scripts\activate     # Windows
+
+# Reinstall dependencies
 pip install -r requirements.txt
 ```
 
-### Suggested workflow
+**Q: Streamlit won't start?**
+```bash
+# Make sure dependencies are installed
+pip install streamlit>=1.30
+
+# Run with debug
+streamlit run app.py --logger.level=debug
+```
+
+**Q: Want to see AI features without API key?**
+- App still works! Uses fallback deterministic rules
+- For Claude Haiku API responses, add ANTHROPIC_API_KEY to .env
+
+**Q: Want to run evaluate_agent.py to see API vs Fallback?**
+```bash
+python evaluate_agent.py
+# Choose mode 1 (fallback), 2 (API), or 3 (both)
+```
+
+---
+
+### Suggested workflow (if modifying code)
 
 1. Read the scenario carefully and identify requirements and edge cases.
 2. Draft a UML diagram (classes, attributes, methods, relationships).
