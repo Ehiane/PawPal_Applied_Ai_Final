@@ -274,8 +274,43 @@ if st.session_state.owner:
                         if pet_schedule:
                             pet_schedule.add_task(new_task)
                             st.success(f"✓ Task '{parsed['description']}' created for {parsed['pet_name']}!")
+
+                            # Clear all NL state to remove form
+                            st.session_state.nl_input = ""
                             st.session_state.nl_conversation = []
                             st.session_state.nl_parsed_data = None
+
+                            # Check for conflicts with new task
+                            st.cache_data.clear()
+                            all_conflicts = st.session_state.scheduler.find_conflicts_for_owner(st.session_state.owner)
+                            owner_conflicts = st.session_state.scheduler.find_owner_level_conflicts_for_owner(st.session_state.owner)
+
+                            if all_conflicts or owner_conflicts:
+                                st.warning("⚠️ This new task creates scheduling conflicts!")
+
+                                # Get AI suggestions for conflicts
+                                agent = ConflictResolutionAgent(st.session_state.scheduler)
+
+                                # Handle same-pet conflicts
+                                if all_conflicts:
+                                    st.info("**Same-pet conflicts:**")
+                                    same_pet_suggestions = agent.resolve_conflicts_for_owner(st.session_state.owner)
+                                    for idx, (task1, task2) in enumerate(all_conflicts):
+                                        overlap_start = max(task1.time, task2.time)
+                                        overlap_end = min(task1.get_end_time(), task2.get_end_time())
+                                        overlap_minutes = int((overlap_end - overlap_start).total_seconds() / 60)
+
+                                        st.write(f"- {task1.pet.get_name()}: **{task1.description}** vs **{task2.description}** (overlap: {overlap_minutes}m)")
+
+                                # Handle owner-level conflicts
+                                if owner_conflicts:
+                                    st.info("**Owner-level conflicts (you're double-booked):**")
+                                    owner_suggestions = agent.resolve_owner_level_conflicts(st.session_state.owner)
+                                    for idx, (task1, task2) in enumerate(owner_conflicts):
+                                        st.write(f"- {task1.pet.get_name()} ({task1.description}) vs {task2.pet.get_name()} ({task2.description})")
+                            else:
+                                st.info("✓ No scheduling conflicts with existing tasks!")
+
                             st.rerun()
                         else:
                             st.error(f"No schedule found for {parsed['pet_name']}")
