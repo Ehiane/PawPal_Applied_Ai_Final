@@ -279,9 +279,10 @@ if st.session_state.owner:
                             pet_schedule.add_task(new_task)
                             st.success(f"✓ Task '{parsed['description']}' created for {parsed['pet_name']}!")
 
-                            # Clear NL state (nl_input will reset on page refresh)
+                            # Clear NL state to allow same prompt to be reused
                             st.session_state.nl_conversation = []
                             st.session_state.nl_parsed_data = None
+                            st.session_state.last_nl_input = ""  # Allow same prompt to be used again
 
                             # Check for conflicts with new task
                             st.cache_data.clear()
