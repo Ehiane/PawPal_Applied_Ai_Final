@@ -133,55 +133,108 @@ if st.session_state.owner:
         input_mode = st.radio("Input method:", ["Form", "Natural Language"], horizontal=True, key="input_mode")
 
         if input_mode == "Natural Language":
-            st.info("💬 Describe your task naturally: \"Walk Fluffy tomorrow at 9am for 30 minutes\"")
-            nl_input = st.text_input("Describe the task:", placeholder="Walk Fluffy at 8:30am for 20 min", key="nl_input")
+            st.info("💬 Describe your task naturally. I'll ask clarifying questions if needed:\n\"Walk the dog tomorrow\", \"Feed Fluffy by 5pm\", \"Play with Whiskers\"")
 
-            if nl_input:
-                parser = NLTaskParser()
-                pet_names = {pet.get_name(): pet for pet in st.session_state.owner.get_pets()}
+            nl_input = st.text_input("Describe the task:", placeholder="Walk the pet tomorrow at 9am for 20 min", key="nl_input")
 
-                parsed = parser.parse(nl_input, pet_names)
+            if nl_input and nl_input != st.session_state.get("last_nl_input", ""):
+                st.session_state.last_nl_input = nl_input
+                st.session_state.nl_conversation = []
+                st.session_state.nl_parsed_data = None
 
-                if parsed:
-                    st.success("✓ Parsed successfully!")
-                    col1, col2 = st.columns(2)
-                    with col1:
-                        st.write(f"**Pet:** {parsed['pet_name']}")
-                        st.write(f"**Date:** {parsed['date']}")
-                        st.write(f"**Time:** {parsed['time'].strftime('%H:%M')}")
-                    with col2:
-                        st.write(f"**Duration:** {parsed['duration']} min")
-                        st.write(f"**Priority:** {parsed['priority']}")
-                        st.write(f"**Frequency:** {parsed['frequency']}")
+            parser = NLTaskParser()
+            pet_names = {pet.get_name(): pet for pet in st.session_state.owner.get_pets()}
+            selected_pet = st.session_state.current_pet.get_name() if st.session_state.current_pet else None
 
-                    if st.button("Create Task from this", key="nl_create"):
-                        try:
-                            task_time_dt = datetime.combine(parsed['date'], parsed['time'])
-                            new_task = Task(
-                                description=parsed['description'],
-                                time=task_time_dt,
-                                priority=PriorityLevel[parsed['priority']],
-                                frequency=Frequency[parsed['frequency']],
-                                duration=parsed['duration'],
-                                pet=pet_names[parsed['pet_name']],
-                                owner_preferences={},
-                            )
+            # Initialize conversation if not exists
+            if nl_input and "nl_conversation" not in st.session_state:
+                st.session_state.nl_conversation = []
+                st.session_state.nl_parsed_data = None
 
-                            pet_schedule = next(
-                                (s for s in st.session_state.owner.schedules if s.get_pet() == pet_names[parsed['pet_name']]),
-                                None
-                            )
+            # First parse attempt
+            if nl_input and len(st.session_state.get("nl_conversation", [])) == 0:
+                parsed, questions = parser.interactive_parse(nl_input, pet_names, selected_pet)
+                st.session_state.nl_parsed_data = parsed
 
-                            if pet_schedule:
-                                pet_schedule.add_task(new_task)
-                                st.success(f"✓ Task '{parsed['description']}' created for {parsed['pet_name']}!")
-                                st.rerun()
-                            else:
-                                st.error(f"No schedule found for {parsed['pet_name']}")
-                        except Exception as e:
-                            st.error(f"Error creating task: {e}")
-                else:
-                    st.warning("Could not parse input. Examples:\n- 'Walk Fluffy at 8:30am for 20 min'\n- 'Feed Whiskers tomorrow at 5pm for 10 minutes'")
+                if questions:
+                    st.session_state.nl_conversation.append({"role": "assistant", "questions": questions})
+
+            # Display conversation
+            if st.session_state.get("nl_conversation"):
+                st.markdown("### Smart Task Creation")
+
+                for msg in st.session_state.nl_conversation:
+                    if msg["role"] == "assistant":
+                        if "questions" in msg:
+                            for question in msg["questions"]:
+                                st.info(f"❓ {question}")
+
+            # Get user response to clarifying questions
+            if st.session_state.get("nl_conversation") and len(st.session_state.nl_conversation[-1].get("questions", [])) > 0:
+                user_clarification = st.text_input(
+                    "Your response:",
+                    placeholder="e.g., '9am', '30 minutes', 'high priority', 'daily'",
+                    key="nl_clarification"
+                )
+
+                if user_clarification:
+                    # Refine based on response
+                    refined, new_questions = parser.refine_with_response(
+                        st.session_state.nl_parsed_data or {},
+                        user_clarification,
+                        pet_names
+                    )
+                    st.session_state.nl_parsed_data = refined
+                    st.session_state.nl_conversation.append({"role": "user", "content": user_clarification})
+                    st.session_state.nl_conversation.append({"role": "assistant", "questions": new_questions})
+                    st.rerun()
+
+            # Show parsed result
+            parsed = st.session_state.get("nl_parsed_data")
+            if parsed and all(parsed.get(k) for k in ["description", "pet_name", "date", "time", "duration"]):
+                st.success("✓ All details captured!")
+                col1, col2, col3 = st.columns(3)
+                with col1:
+                    st.write(f"**Pet:** {parsed['pet_name']}")
+                    st.write(f"**Date:** {parsed['date']}")
+                with col2:
+                    st.write(f"**Time:** {parsed['time'].strftime('%H:%M')}")
+                    st.write(f"**Duration:** {parsed['duration']} min")
+                with col3:
+                    st.write(f"**Priority:** {parsed['priority']}")
+                    st.write(f"**Frequency:** {parsed['frequency']}")
+
+                if st.button("✓ Create Task", key="nl_create", use_container_width=True):
+                    try:
+                        task_time_dt = datetime.combine(parsed['date'], parsed['time'])
+                        new_task = Task(
+                            description=parsed['description'],
+                            time=task_time_dt,
+                            priority=PriorityLevel[parsed['priority']],
+                            frequency=Frequency[parsed['frequency']],
+                            duration=parsed['duration'],
+                            pet=pet_names[parsed['pet_name']],
+                            owner_preferences={},
+                        )
+
+                        pet_schedule = next(
+                            (s for s in st.session_state.owner.schedules if s.get_pet() == pet_names[parsed['pet_name']]),
+                            None
+                        )
+
+                        if pet_schedule:
+                            pet_schedule.add_task(new_task)
+                            st.success(f"✓ Task '{parsed['description']}' created for {parsed['pet_name']}!")
+                            st.session_state.nl_conversation = []
+                            st.session_state.nl_parsed_data = None
+                            st.rerun()
+                        else:
+                            st.error(f"No schedule found for {parsed['pet_name']}")
+                    except Exception as e:
+                        st.error(f"Error creating task: {e}")
+
+            elif parsed and any(parsed.get(k) for k in ["description", "pet_name", "date", "time"]):
+                st.info("📝 Fill in the missing details above to proceed")
 
             st.divider()
 

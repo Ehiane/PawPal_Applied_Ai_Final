@@ -27,6 +27,158 @@ class NLTaskParser:
             except ImportError:
                 self.client = None
 
+    def interactive_parse(self, user_input: str, available_pets: Dict[str, Any],
+                          selected_pet: Optional[str] = None) -> tuple[Optional[Dict[str, Any]], list[str]]:
+        """
+        Interactive parsing with clarifying questions.
+
+        Args:
+            user_input: Initial task description
+            available_pets: Dict mapping pet names to Pet objects
+            selected_pet: Currently selected pet name (optional context)
+
+        Returns:
+            Tuple of (parsed_dict, clarifying_questions)
+            - parsed_dict: Structured task data (may be incomplete)
+            - clarifying_questions: List of follow-up questions needed
+        """
+        if not self.client:
+            # Fallback to non-interactive parsing
+            result = self.parse(user_input, available_pets)
+            return result, []
+
+        pet_names = list(available_pets.keys())
+        context = f"\nSelected pet: {selected_pet}" if selected_pet else ""
+
+        system_prompt = f"""You are a smart pet scheduling assistant. Parse task descriptions and ask clarifying questions.
+
+Available pets: {', '.join(pet_names)}{context}
+
+Extract from input:
+- description: what to do (e.g., "walk", "feed")
+- pet_name: which pet (use selected pet if clear)
+- date: YYYY-MM-DD (today is {datetime.now().strftime('%Y-%m-%d')})
+- time: HH:MM in 24-hour format
+- duration: minutes
+- priority: HIGH/MEDIUM/LOW
+- frequency: ONCE/DAILY/WEEKLY/MONTHLY
+
+If any required field is missing or ambiguous, generate 1-2 clarifying questions.
+Return JSON with extracted fields AND a 'questions' array of missing info.
+
+Example response if missing time and duration:
+{{"description": "walk", "pet_name": "Fluffy", "date": "2026-08-03", "time": null,
+  "duration": null, "priority": "MEDIUM", "frequency": "ONCE",
+  "questions": ["What time tomorrow? (e.g., 9am, 14:30)", "How long? (in minutes)"]}}"""
+
+        user_prompt = f"Parse and ask clarifying questions: {user_input}"
+
+        try:
+            response = self.client.messages.create(
+                model="claude-haiku-4-5",
+                max_tokens=512,
+                system=system_prompt,
+                messages=[{"role": "user", "content": user_prompt}],
+            )
+
+            text = next((b.text for b in response.content if b.type == "text"), None)
+            if not text:
+                return None, []
+
+            data = json.loads(text)
+            questions = data.pop("questions", [])
+
+            # Validate pet name if provided
+            if data.get("pet_name") and data["pet_name"] not in available_pets:
+                if selected_pet and selected_pet in available_pets:
+                    data["pet_name"] = selected_pet
+
+            # Convert date/time if present
+            if data.get("date") and isinstance(data["date"], str):
+                try:
+                    date_obj = datetime.strptime(data["date"], "%Y-%m-%d")
+                    data["date"] = date_obj.date()
+                except ValueError:
+                    data["date"] = None
+
+            if data.get("time") and isinstance(data["time"], str):
+                try:
+                    time_obj = datetime.strptime(data["time"], "%H:%M").time()
+                    data["time"] = time_obj
+                except ValueError:
+                    data["time"] = None
+
+            return data, questions
+
+        except Exception:
+            return None, []
+
+    def refine_with_response(self, partial_data: Dict[str, Any], user_response: str,
+                            available_pets: Dict[str, Any]) -> tuple[Dict[str, Any], list[str]]:
+        """
+        Refine parsed data based on user's response to clarifying questions.
+
+        Args:
+            partial_data: Previously parsed data with missing fields
+            user_response: User's answer to clarifying questions
+            available_pets: Available pets dict
+
+        Returns:
+            Tuple of (refined_data, remaining_questions)
+        """
+        if not self.client:
+            return partial_data, []
+
+        current_state = json.dumps(partial_data)
+        pet_names = list(available_pets.keys())
+
+        system_prompt = f"""Update task data based on user response. Fill in missing fields.
+
+Available pets: {', '.join(pet_names)}
+Current state: {current_state}
+
+Update the JSON with new info from user response. If still missing required fields, ask more questions.
+
+Return JSON with all updated fields and remaining 'questions' array."""
+
+        user_prompt = f"User said: {user_response}"
+
+        try:
+            response = self.client.messages.create(
+                model="claude-haiku-4-5",
+                max_tokens=512,
+                system=system_prompt,
+                messages=[{"role": "user", "content": user_prompt}],
+            )
+
+            text = next((b.text for b in response.content if b.type == "text"), None)
+            if not text:
+                return partial_data, []
+
+            data = json.loads(text)
+            questions = data.pop("questions", [])
+
+            # Merge with previous data
+            result = {**partial_data, **{k: v for k, v in data.items() if v is not None}}
+
+            # Convert date/time
+            if result.get("date") and isinstance(result["date"], str):
+                try:
+                    result["date"] = datetime.strptime(result["date"], "%Y-%m-%d").date()
+                except ValueError:
+                    pass
+
+            if result.get("time") and isinstance(result["time"], str):
+                try:
+                    result["time"] = datetime.strptime(result["time"], "%H:%M").time()
+                except ValueError:
+                    pass
+
+            return result, questions
+
+        except Exception:
+            return partial_data, []
+
     def parse(self, user_input: str, available_pets: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         """
         Parse natural language task input into structured data.
