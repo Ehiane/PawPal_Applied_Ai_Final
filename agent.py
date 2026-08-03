@@ -213,10 +213,15 @@ class ConflictResolutionAgent:
         Deterministic fallback heuristic for conflict resolution.
 
         Rule chain:
-        1. If one task is HIGH priority and the other is not → move the lower-priority task. Confidence 0.9.
-        2. If priorities are equal → move the shorter-duration task. Confidence 0.7.
-        3. If priority+duration equal → move the task with less-strict frequency. Confidence 0.6.
-        4. If everything is tied → flag "keep_both" for manual review. Confidence 0.4.
+        1. Compare weighted importance scores (priority + frequency + duration)
+           → Move the task with lower weight. Confidence 0.85.
+        2. If weights are equal, use priority-based tiebreaker. Confidence 0.7.
+        3. If priorities equal, compare duration. Confidence 0.7.
+        4. If all equal → flag "keep_both" for manual review. Confidence 0.4.
+
+        Weight formula: (priority × 0.4) + (frequency × 0.3) + (duration × 0.2)
+        - HIGH daily 30-min task ≈ 2.4 (keep)
+        - LOW once 5-min task ≈ 0.7 (reschedule)
 
         Args:
             task_a: First conflicting task
@@ -228,6 +233,36 @@ class ConflictResolutionAgent:
         """
         conflict_id = self._conflict_id(task_a, task_b)
 
+        weight_a = task_a.calculate_weight()
+        weight_b = task_b.calculate_weight()
+
+        # Rule 1: Compare weighted importance
+        if abs(weight_a - weight_b) > 0.2:  # Meaningful difference
+            if weight_a < weight_b:
+                return ConflictSuggestion(
+                    conflict_id=conflict_id,
+                    task_a_id=str(task_a.task_id),
+                    task_b_id=str(task_b.task_id),
+                    scope=scope,
+                    recommended_action="reschedule_task_a",
+                    new_time_suggestion=task_b.get_end_time().isoformat(),
+                    rationale=f"Task A (weight {weight_a:.1f}) is less critical than Task B (weight {weight_b:.1f}). Rescheduling based on importance.",
+                    confidence=0.85,
+                    source="fallback"
+                )
+            else:
+                return ConflictSuggestion(
+                    conflict_id=conflict_id,
+                    task_a_id=str(task_a.task_id),
+                    task_b_id=str(task_b.task_id),
+                    scope=scope,
+                    recommended_action="reschedule_task_b",
+                    new_time_suggestion=task_a.get_end_time().isoformat(),
+                    rationale=f"Task B (weight {weight_b:.1f}) is less critical than Task A (weight {weight_a:.1f}). Rescheduling based on importance.",
+                    confidence=0.85,
+                    source="fallback"
+                )
+
         priority_a = task_a.priority
         priority_b = task_b.priority
         duration_a = task_a.duration
@@ -237,6 +272,7 @@ class ConflictResolutionAgent:
 
         freq_strictness = {Frequency.ONCE: 0, Frequency.DAILY: 1, Frequency.WEEKLY: 2, Frequency.MONTHLY: 3}
 
+        # Rule 2: Priority tiebreaker (for equal weights)
         if priority_a == PriorityLevel.HIGH and priority_b != PriorityLevel.HIGH:
             return ConflictSuggestion(
                 conflict_id=conflict_id,

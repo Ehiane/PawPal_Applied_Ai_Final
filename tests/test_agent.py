@@ -338,7 +338,7 @@ class TestConflictResolutionAgent:
         assert len(suggestions) == 1, "Should have one suggestion"
         assert suggestions[0].source == "fallback", "Source should be 'fallback'"
         assert suggestions[0].recommended_action == "reschedule_task_b"
-        assert suggestions[0].confidence == 0.9
+        assert suggestions[0].confidence == 0.85, "Weight-based decision should have 0.85 confidence"
 
     def test_agent_falls_back_on_api_exception(self, tmp_path):
         """Verify that agent catches API exceptions and falls back gracefully"""

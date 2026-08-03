@@ -84,6 +84,34 @@ class Task:
         """Reschedule the task to a new time."""
         self.time = new_time
 
+    def calculate_weight(self) -> float:
+        """
+        Calculate task importance weight for conflict resolution.
+
+        Higher weight = more important to keep at original time.
+        Lower weight = easier to reschedule.
+
+        Formula: (priority × 0.4) + (frequency × 0.3) + (duration × 0.2)
+
+        Returns:
+            Float between 0 and 4, where:
+            - ~1.0 = LOW priority, ONCE, 5 min (easy to reschedule)
+            - ~3.0 = HIGH priority, DAILY, 30 min (hard to reschedule)
+        """
+        priority_score = {PriorityLevel.HIGH: 3, PriorityLevel.MEDIUM: 2, PriorityLevel.LOW: 1}
+        frequency_score = {Frequency.ONCE: 1, Frequency.DAILY: 4, Frequency.WEEKLY: 2.5, Frequency.MONTHLY: 1.5}
+
+        # Normalize duration (assume 30 min is standard)
+        duration_normalized = min(1.0, self.duration / 30.0)
+
+        weight = (
+            (priority_score[self.priority] * 0.4) +
+            (frequency_score[self.frequency] * 0.3) +
+            (duration_normalized * 0.2)
+        )
+
+        return weight
+
 
 @dataclass
 class Pet:
