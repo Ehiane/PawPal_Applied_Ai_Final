@@ -128,64 +128,67 @@ if st.session_state.owner:
     st.subheader("Add a Task")
 
     if st.session_state.current_pet:
-        col1, col2, col3, col4 = st.columns(4)
+        with st.form("add_task_form", clear_on_submit=False):
+            col1, col2, col3, col4 = st.columns(4)
 
-        with col1:
-            task_desc = st.text_input("Task description", value="Morning walk", key="task_desc_input")
+            with col1:
+                task_desc = st.text_input("Task description", value="Morning walk", key="task_desc_input")
 
-        with col2:
-            task_date = st.date_input("Date", value=datetime.now().date(), key="task_date_input")
+            with col2:
+                task_date = st.date_input("Date", value=datetime.now().date(), key="task_date_input")
 
-        with col3:
-            task_time = st.time_input("Time", value=datetime.now().time(), key="task_time_input")
+            with col3:
+                task_time = st.time_input("Time (type or use picker)", value=datetime.now().time(), key="task_time_input")
 
-        with col4:
-            task_duration = st.number_input("Duration (min)", min_value=1, max_value=240, value=30, key="task_duration_input")
+            with col4:
+                task_duration = st.number_input("Duration (min)", min_value=1, max_value=240, value=30, key="task_duration_input")
 
-        col1, col2, col3 = st.columns(3)
+            col1, col2, col3 = st.columns(3)
 
-        with col1:
-            task_priority = st.selectbox("Priority", ["HIGH", "MEDIUM", "LOW"], key="task_priority_input")
+            with col1:
+                task_priority = st.selectbox("Priority", ["HIGH", "MEDIUM", "LOW"], key="task_priority_input")
 
-        with col2:
-            task_frequency = st.selectbox("Frequency", ["ONCE", "DAILY", "WEEKLY", "MONTHLY"], key="task_frequency_input")
+            with col2:
+                task_frequency = st.selectbox("Frequency", ["ONCE", "DAILY", "WEEKLY", "MONTHLY"], key="task_frequency_input")
 
-        with col3:
-            owner_notes = st.text_input("Owner notes (optional)", key="owner_notes_input")
+            with col3:
+                owner_notes = st.text_input("Owner notes (optional)", key="owner_notes_input")
 
-        if st.button("Add Task"):
-            try:
-                task_time_dt = datetime.combine(task_date, task_time)
+            submitted = st.form_submit_button("Add Task", use_container_width=True)
 
-                # Create task with the selected pet
-                new_task = Task(
-                    description=task_desc,
-                    time=task_time_dt,
-                    priority=PriorityLevel[task_priority],
-                    frequency=Frequency[task_frequency],
-                    duration=task_duration,
-                    pet=st.session_state.current_pet,
-                    owner_preferences={"notes": owner_notes} if owner_notes else {}
-                )
+            if submitted:
+                try:
+                    task_time_dt = datetime.combine(task_date, task_time)
 
-                # Find the schedule for this pet using Owner's schedules list
-                # Owner.add_schedule() validates ownership; Schedule.add_task() validates pet match
-                pet_schedule = next(
-                    (s for s in st.session_state.owner.schedules if s.get_pet() == st.session_state.current_pet),
-                    None
-                )
+                    # Create task with the selected pet
+                    new_task = Task(
+                        description=task_desc,
+                        time=task_time_dt,
+                        priority=PriorityLevel[task_priority],
+                        frequency=Frequency[task_frequency],
+                        duration=task_duration,
+                        pet=st.session_state.current_pet,
+                        owner_preferences={"notes": owner_notes} if owner_notes else {}
+                    )
 
-                if pet_schedule:
-                    # Schedule.add_task() validates that task.pet matches schedule.pet
-                    pet_schedule.add_task(new_task)
-                    st.success(f"Task '{task_desc}' added for {st.session_state.current_pet.get_name()}!")
-                    st.rerun()
-                else:
-                    st.error(f"No schedule found for {st.session_state.current_pet.get_name()}. This shouldn't happen.")
-            except ValueError as ve:
-                st.error(f"Validation error: {ve}")
-            except Exception as e:
-                st.error(f"Error adding task: {e}")
+                    # Find the schedule for this pet using Owner's schedules list
+                    # Owner.add_schedule() validates ownership; Schedule.add_task() validates pet match
+                    pet_schedule = next(
+                        (s for s in st.session_state.owner.schedules if s.get_pet() == st.session_state.current_pet),
+                        None
+                    )
+
+                    if pet_schedule:
+                        # Schedule.add_task() validates that task.pet matches schedule.pet
+                        pet_schedule.add_task(new_task)
+                        st.success(f"Task '{task_desc}' added for {st.session_state.current_pet.get_name()}!")
+                        st.rerun()
+                    else:
+                        st.error(f"No schedule found for {st.session_state.current_pet.get_name()}. This shouldn't happen.")
+                except ValueError as ve:
+                    st.error(f"Validation error: {ve}")
+                except Exception as e:
+                    st.error(f"Error adding task: {e}")
     else:
         st.info("Please select a pet from the sidebar to add tasks.")
 
