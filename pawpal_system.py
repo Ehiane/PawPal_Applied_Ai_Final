@@ -80,6 +80,10 @@ class Task:
         """Return whether the task is completed."""
         return self.is_completed
 
+    def reschedule(self, new_time: datetime) -> None:
+        """Reschedule the task to a new time."""
+        self.time = new_time
+
 
 @dataclass
 class Pet:

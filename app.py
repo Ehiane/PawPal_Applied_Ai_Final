@@ -229,6 +229,48 @@ if st.session_state.owner:
                             st.write(f"**Rationale:** {suggestion.rationale}")
                             if suggestion.new_time_suggestion:
                                 st.write(f"**Suggested time:** {suggestion.new_time_suggestion}")
+
+                            # Action buttons
+                            col1, col2 = st.columns(2)
+                            with col1:
+                                if st.button(f"✓ Accept suggestion", key=f"accept_{idx}"):
+                                    if suggestion.recommended_action == "reschedule_task_a":
+                                        task_to_reschedule = task1
+                                    else:
+                                        task_to_reschedule = task2
+
+                                    if suggestion.new_time_suggestion:
+                                        new_time = datetime.fromisoformat(suggestion.new_time_suggestion)
+                                        task_to_reschedule.reschedule(new_time)
+                                        st.success(f"✓ Rescheduled {task_to_reschedule.description} to {new_time.strftime('%I:%M %p')}")
+                                        st.rerun()
+
+                            with col2:
+                                if st.button(f"⚙️ Fix manually", key=f"fix_{idx}"):
+                                    st.session_state[f"fix_conflict_{idx}"] = True
+
+                            # Manual fix form
+                            if st.session_state.get(f"fix_conflict_{idx}", False):
+                                st.write("**Choose which task to reschedule:**")
+                                fix_choice = st.radio(
+                                    "Task to reschedule:",
+                                    ["Task A", "Task B"],
+                                    key=f"fix_choice_{idx}"
+                                )
+                                new_time = st.time_input(
+                                    "New time:",
+                                    value=task1.time if fix_choice == "Task A" else task2.time,
+                                    key=f"fix_time_{idx}"
+                                )
+                                if st.button("Apply manual fix", key=f"apply_fix_{idx}"):
+                                    task_to_fix = task1 if fix_choice == "Task A" else task2
+                                    # Combine date and time
+                                    new_datetime = datetime.combine(task_to_fix.time.date(), new_time)
+                                    task_to_fix.reschedule(new_datetime)
+                                    st.success(f"✓ Rescheduled {task_to_fix.description} to {new_datetime.strftime('%I:%M %p')}")
+                                    st.session_state[f"fix_conflict_{idx}"] = False
+                                    st.rerun()
+
                     st.divider()
             st.divider()
 
@@ -264,6 +306,48 @@ if st.session_state.owner:
                             st.write(f"**Rationale:** {suggestion.rationale}")
                             if suggestion.new_time_suggestion:
                                 st.write(f"**Suggested time:** {suggestion.new_time_suggestion}")
+
+                            # Action buttons
+                            col1, col2 = st.columns(2)
+                            with col1:
+                                if st.button(f"✓ Accept suggestion", key=f"accept_owner_{idx}"):
+                                    if suggestion.recommended_action == "reschedule_task_a":
+                                        task_to_reschedule = task1
+                                    else:
+                                        task_to_reschedule = task2
+
+                                    if suggestion.new_time_suggestion:
+                                        new_time = datetime.fromisoformat(suggestion.new_time_suggestion)
+                                        task_to_reschedule.reschedule(new_time)
+                                        st.success(f"✓ Rescheduled {task_to_reschedule.description} to {new_time.strftime('%I:%M %p')}")
+                                        st.rerun()
+
+                            with col2:
+                                if st.button(f"⚙️ Fix manually", key=f"fix_owner_{idx}"):
+                                    st.session_state[f"fix_owner_conflict_{idx}"] = True
+
+                            # Manual fix form
+                            if st.session_state.get(f"fix_owner_conflict_{idx}", False):
+                                st.write("**Choose which task to reschedule:**")
+                                fix_choice = st.radio(
+                                    "Task to reschedule:",
+                                    ["Task A", "Task B"],
+                                    key=f"fix_owner_choice_{idx}"
+                                )
+                                new_time = st.time_input(
+                                    "New time:",
+                                    value=task1.time if fix_choice == "Task A" else task2.time,
+                                    key=f"fix_owner_time_{idx}"
+                                )
+                                if st.button("Apply manual fix", key=f"apply_owner_fix_{idx}"):
+                                    task_to_fix = task1 if fix_choice == "Task A" else task2
+                                    # Combine date and time
+                                    new_datetime = datetime.combine(task_to_fix.time.date(), new_time)
+                                    task_to_fix.reschedule(new_datetime)
+                                    st.success(f"✓ Rescheduled {task_to_fix.description} to {new_datetime.strftime('%I:%M %p')}")
+                                    st.session_state[f"fix_owner_conflict_{idx}"] = False
+                                    st.rerun()
+
                     st.divider()
             st.divider()
         # Sort tasks by time
