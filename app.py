@@ -128,16 +128,19 @@ if st.session_state.owner:
     st.subheader("Add a Task")
 
     if st.session_state.current_pet:
-        col1, col2, col3 = st.columns(3)
+        col1, col2, col3, col4 = st.columns(4)
 
         with col1:
             task_desc = st.text_input("Task description", value="Morning walk", key="task_desc_input")
 
         with col2:
-            task_time = st.time_input("Scheduled time", value=datetime.now().time(), key="task_time_input")
+            task_date = st.date_input("Date", value=datetime.now().date(), key="task_date_input")
 
         with col3:
-            task_duration = st.number_input("Duration (minutes)", min_value=1, max_value=240, value=30, key="task_duration_input")
+            task_time = st.time_input("Time", value=datetime.now().time(), key="task_time_input")
+
+        with col4:
+            task_duration = st.number_input("Duration (min)", min_value=1, max_value=240, value=30, key="task_duration_input")
 
         col1, col2, col3 = st.columns(3)
 
@@ -152,7 +155,7 @@ if st.session_state.owner:
 
         if st.button("Add Task"):
             try:
-                task_time_dt = datetime.combine(datetime.now().date(), task_time)
+                task_time_dt = datetime.combine(task_date, task_time)
 
                 # Create task with the selected pet
                 new_task = Task(
