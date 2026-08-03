@@ -257,34 +257,35 @@ if st.session_state.owner:
 
                             # Manual fix form
                             if st.session_state.get(f"fix_conflict_{idx}", False):
-                                st.write("**Choose which task to reschedule:**")
-                                fix_choice = st.radio(
-                                    "Task to reschedule:",
-                                    ["Task A", "Task B"],
-                                    key=f"fix_choice_{idx}"
-                                )
-                                task_ref = task1 if fix_choice == "Task A" else task2
+                                with st.form(f"fix_form_{idx}"):
+                                    st.write("**Choose which task to reschedule:**")
+                                    fix_choice = st.radio(
+                                        "Task to reschedule:",
+                                        ["Task A", "Task B"],
+                                        key=f"fix_choice_{idx}"
+                                    )
+                                    task_ref = task1 if fix_choice == "Task A" else task2
 
-                                col_date, col_time = st.columns(2)
-                                with col_date:
-                                    new_date = st.date_input(
-                                        "New date:",
-                                        value=task_ref.time.date(),
-                                        key=f"fix_date_{idx}"
-                                    )
-                                with col_time:
-                                    new_time = st.time_input(
-                                        "New time:",
-                                        value=task_ref.time.time(),
-                                        key=f"fix_time_{idx}"
-                                    )
-                                if st.button("Apply manual fix", key=f"apply_fix_{idx}"):
-                                    # Combine date and time
-                                    new_datetime = datetime.combine(new_date, new_time)
-                                    task_ref.reschedule(new_datetime)
-                                    st.success(f"✓ Rescheduled {task_ref.description} to {new_datetime.strftime('%a, %b %d @ %I:%M %p')}")
-                                    st.session_state[f"fix_conflict_{idx}"] = False
-                                    st.rerun()
+                                    col_date, col_time = st.columns(2)
+                                    with col_date:
+                                        new_date = st.date_input(
+                                            "New date:",
+                                            value=task_ref.time.date(),
+                                            key=f"fix_date_{idx}"
+                                        )
+                                    with col_time:
+                                        new_time = st.time_input(
+                                            "New time:",
+                                            value=task_ref.time.time(),
+                                            key=f"fix_time_{idx}"
+                                        )
+                                    if st.form_submit_button("Apply manual fix", key=f"apply_fix_{idx}"):
+                                        # Combine date and time
+                                        new_datetime = datetime.combine(new_date, new_time)
+                                        task_ref.reschedule(new_datetime)
+                                        st.success(f"✓ Rescheduled {task_ref.description} to {new_datetime.strftime('%a, %b %d @ %I:%M %p')}")
+                                        st.session_state[f"fix_conflict_{idx}"] = False
+                                        st.rerun()
 
                     st.divider()
             st.divider()
@@ -343,34 +344,35 @@ if st.session_state.owner:
 
                             # Manual fix form
                             if st.session_state.get(f"fix_owner_conflict_{idx}", False):
-                                st.write("**Choose which task to reschedule:**")
-                                fix_choice = st.radio(
-                                    "Task to reschedule:",
-                                    ["Task A", "Task B"],
-                                    key=f"fix_owner_choice_{idx}"
-                                )
-                                task_ref = task1 if fix_choice == "Task A" else task2
+                                with st.form(f"fix_owner_form_{idx}"):
+                                    st.write("**Choose which task to reschedule:**")
+                                    fix_choice = st.radio(
+                                        "Task to reschedule:",
+                                        ["Task A", "Task B"],
+                                        key=f"fix_owner_choice_{idx}"
+                                    )
+                                    task_ref = task1 if fix_choice == "Task A" else task2
 
-                                col_date, col_time = st.columns(2)
-                                with col_date:
-                                    new_date = st.date_input(
-                                        "New date:",
-                                        value=task_ref.time.date(),
-                                        key=f"fix_owner_date_{idx}"
-                                    )
-                                with col_time:
-                                    new_time = st.time_input(
-                                        "New time:",
-                                        value=task_ref.time.time(),
-                                        key=f"fix_owner_time_{idx}"
-                                    )
-                                if st.button("Apply manual fix", key=f"apply_owner_fix_{idx}"):
-                                    # Combine date and time
-                                    new_datetime = datetime.combine(new_date, new_time)
-                                    task_ref.reschedule(new_datetime)
-                                    st.success(f"✓ Rescheduled {task_ref.description} to {new_datetime.strftime('%a, %b %d @ %I:%M %p')}")
-                                    st.session_state[f"fix_owner_conflict_{idx}"] = False
-                                    st.rerun()
+                                    col_date, col_time = st.columns(2)
+                                    with col_date:
+                                        new_date = st.date_input(
+                                            "New date:",
+                                            value=task_ref.time.date(),
+                                            key=f"fix_owner_date_{idx}"
+                                        )
+                                    with col_time:
+                                        new_time = st.time_input(
+                                            "New time:",
+                                            value=task_ref.time.time(),
+                                            key=f"fix_owner_time_{idx}"
+                                        )
+                                    if st.form_submit_button("Apply manual fix", key=f"apply_owner_fix_{idx}"):
+                                        # Combine date and time
+                                        new_datetime = datetime.combine(new_date, new_time)
+                                        task_ref.reschedule(new_datetime)
+                                        st.success(f"✓ Rescheduled {task_ref.description} to {new_datetime.strftime('%a, %b %d @ %I:%M %p')}")
+                                        st.session_state[f"fix_owner_conflict_{idx}"] = False
+                                        st.rerun()
 
                     st.divider()
             st.divider()
