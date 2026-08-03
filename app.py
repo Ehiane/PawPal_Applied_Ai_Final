@@ -153,11 +153,16 @@ if st.session_state.owner:
 
             # First parse attempt
             if nl_input and len(st.session_state.get("nl_conversation", [])) == 0:
-                parsed, questions = parser.interactive_parse(nl_input, pet_names, selected_pet)
-                st.session_state.nl_parsed_data = parsed
+                parsed, questions, error = parser.interactive_parse(nl_input, pet_names, selected_pet)
 
-                if questions:
-                    st.session_state.nl_conversation.append({"role": "assistant", "questions": questions})
+                if error:
+                    st.error(f"❌ {error}")
+                    st.session_state.nl_conversation = []
+                    st.session_state.nl_parsed_data = None
+                else:
+                    st.session_state.nl_parsed_data = parsed
+                    if questions:
+                        st.session_state.nl_conversation.append({"role": "assistant", "questions": questions})
 
             # Display conversation
             if st.session_state.get("nl_conversation"):
@@ -179,15 +184,19 @@ if st.session_state.owner:
 
                 if user_clarification:
                     # Refine based on response
-                    refined, new_questions = parser.refine_with_response(
+                    refined, new_questions, error = parser.refine_with_response(
                         st.session_state.nl_parsed_data or {},
                         user_clarification,
                         pet_names
                     )
-                    st.session_state.nl_parsed_data = refined
-                    st.session_state.nl_conversation.append({"role": "user", "content": user_clarification})
-                    st.session_state.nl_conversation.append({"role": "assistant", "questions": new_questions})
-                    st.rerun()
+
+                    if error:
+                        st.error(f"❌ {error}")
+                    else:
+                        st.session_state.nl_parsed_data = refined
+                        st.session_state.nl_conversation.append({"role": "user", "content": user_clarification})
+                        st.session_state.nl_conversation.append({"role": "assistant", "questions": new_questions})
+                        st.rerun()
 
             # Show parsed result
             parsed = st.session_state.get("nl_parsed_data")

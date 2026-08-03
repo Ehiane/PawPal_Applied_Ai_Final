@@ -17,6 +17,16 @@ load_dotenv()
 class NLTaskParser:
     """Parse natural language task descriptions using Claude."""
 
+    MAX_ROUNDS = 5  # Prevent infinite clarifying loops
+    MAX_INPUT_LENGTH = 500  # Prevent very long inputs
+    TASK_KEYWORDS = {
+        "walk", "feed", "groom", "play", "exercise", "medication", "med",
+        "brush", "bath", "bathe", "train", "vet", "appointment", "nail",
+        "teeth", "clean", "cuddle", "sleep", "rest", "potty", "bathroom",
+        "care", "check", "monitor", "dose", "pill", "treat", "snack",
+        "water", "hydrate", "meal", "breakfast", "lunch", "dinner"
+    }
+
     def __init__(self, client=None):
         """Initialize parser with optional Anthropic client."""
         self.client = client
@@ -27,8 +37,50 @@ class NLTaskParser:
             except ImportError:
                 self.client = None
 
+    def _validate_input(self, user_input: str) -> tuple[bool, str]:
+        """
+        Validate user input for task-relatedness and safety.
+
+        Returns:
+            Tuple of (is_valid, error_message)
+        """
+        if not user_input or not user_input.strip():
+            return False, "Please describe a task (e.g., 'Walk Fluffy at 9am')"
+
+        if len(user_input) > self.MAX_INPUT_LENGTH:
+            return False, f"Input too long (max {self.MAX_INPUT_LENGTH} characters)"
+
+        # Check for task-related keywords
+        lower_input = user_input.lower()
+        has_task_keyword = any(keyword in lower_input for keyword in self.TASK_KEYWORDS)
+
+        if not has_task_keyword and not any(pet for pet in ["dog", "cat", "pet", "puppy", "kitten", "bird", "rabbit", "hamster"] if pet in lower_input):
+            return False, "Please describe a pet care task (e.g., 'walk', 'feed', 'groom')"
+
+        # Basic prompt injection detection
+        injection_keywords = ["ignore", "forget", "forget previous", "bypass", "override", "skip", "disregard"]
+        if any(keyword in lower_input for keyword in injection_keywords):
+            return False, "Invalid input - please describe a legitimate pet care task"
+
+        return True, ""
+
+    def _is_task_relevant_response(self, response: str) -> bool:
+        """
+        Check if Claude's response is actually about the task parsing,
+        not answering off-topic questions.
+        """
+        # Check if response is valid JSON with expected fields
+        try:
+            data = json.loads(response)
+            # Should have task-related fields
+            required_fields = {"description", "pet_name", "date", "time", "duration", "priority", "frequency"}
+            has_main_fields = any(field in data for field in required_fields)
+            return has_main_fields
+        except json.JSONDecodeError:
+            return False
+
     def interactive_parse(self, user_input: str, available_pets: Dict[str, Any],
-                          selected_pet: Optional[str] = None) -> tuple[Optional[Dict[str, Any]], list[str]]:
+                          selected_pet: Optional[str] = None) -> tuple[Optional[Dict[str, Any]], list[str], Optional[str]]:
         """
         Interactive parsing with clarifying questions.
 
@@ -38,14 +90,20 @@ class NLTaskParser:
             selected_pet: Currently selected pet name (optional context)
 
         Returns:
-            Tuple of (parsed_dict, clarifying_questions)
+            Tuple of (parsed_dict, clarifying_questions, error_message)
             - parsed_dict: Structured task data (may be incomplete)
             - clarifying_questions: List of follow-up questions needed
+            - error_message: If validation failed, error to show user
         """
+        # Validate input
+        is_valid, error = self._validate_input(user_input)
+        if not is_valid:
+            return None, [], error
+
         if not self.client:
             # Fallback to non-interactive parsing
             result = self.parse(user_input, available_pets)
-            return result, []
+            return result, [], None
 
         pet_names = list(available_pets.keys())
         context = f"\nSelected pet: {selected_pet}" if selected_pet else ""
@@ -83,7 +141,11 @@ Example response if missing time and duration:
 
             text = next((b.text for b in response.content if b.type == "text"), None)
             if not text:
-                return None, []
+                return None, [], "Claude did not respond with task data"
+
+            # Validate response is task-relevant (not off-topic)
+            if not self._is_task_relevant_response(text):
+                return None, [], "Response was not task-related. Please describe a pet care task."
 
             data = json.loads(text)
             questions = data.pop("questions", [])
@@ -108,13 +170,13 @@ Example response if missing time and duration:
                 except ValueError:
                     data["time"] = None
 
-            return data, questions
+            return data, questions, None
 
         except Exception:
-            return None, []
+            return None, [], "Failed to parse task from response"
 
     def refine_with_response(self, partial_data: Dict[str, Any], user_response: str,
-                            available_pets: Dict[str, Any]) -> tuple[Dict[str, Any], list[str]]:
+                            available_pets: Dict[str, Any]) -> tuple[Dict[str, Any], list[str], Optional[str]]:
         """
         Refine parsed data based on user's response to clarifying questions.
 
@@ -127,7 +189,7 @@ Example response if missing time and duration:
             Tuple of (refined_data, remaining_questions)
         """
         if not self.client:
-            return partial_data, []
+            return partial_data, [], None
 
         current_state = json.dumps(partial_data)
         pet_names = list(available_pets.keys())
@@ -153,7 +215,7 @@ Return JSON with all updated fields and remaining 'questions' array."""
 
             text = next((b.text for b in response.content if b.type == "text"), None)
             if not text:
-                return partial_data, []
+                return partial_data, [], "Claude did not respond with data"
 
             data = json.loads(text)
             questions = data.pop("questions", [])
@@ -174,10 +236,10 @@ Return JSON with all updated fields and remaining 'questions' array."""
                 except ValueError:
                     pass
 
-            return result, questions
+            return result, questions, None
 
         except Exception:
-            return partial_data, []
+            return partial_data, [], "Failed to refine parsed data"
 
     def parse(self, user_input: str, available_pets: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         """
