@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from dotenv import load_dotenv
 from pawpal_system import Owner, Pet, Schedule, Task, PriorityLevel, Frequency, Scheduler
 from agent import ConflictResolutionAgent
+from nl_parser import NLTaskParser
 
 # Load environment variables for API key
 load_dotenv()
@@ -128,6 +129,63 @@ if st.session_state.owner:
     st.subheader("Add a Task")
 
     if st.session_state.current_pet:
+        # Toggle between form and natural language input
+        input_mode = st.radio("Input method:", ["Form", "Natural Language"], horizontal=True, key="input_mode")
+
+        if input_mode == "Natural Language":
+            st.info("💬 Describe your task naturally: \"Walk Fluffy tomorrow at 9am for 30 minutes\"")
+            nl_input = st.text_input("Describe the task:", placeholder="Walk Fluffy at 8:30am for 20 min", key="nl_input")
+
+            if nl_input:
+                parser = NLTaskParser()
+                pet_names = {pet.get_name(): pet for pet in st.session_state.owner.get_pets()}
+
+                parsed = parser.parse(nl_input, pet_names)
+
+                if parsed:
+                    st.success("✓ Parsed successfully!")
+                    col1, col2 = st.columns(2)
+                    with col1:
+                        st.write(f"**Pet:** {parsed['pet_name']}")
+                        st.write(f"**Date:** {parsed['date']}")
+                        st.write(f"**Time:** {parsed['time'].strftime('%H:%M')}")
+                    with col2:
+                        st.write(f"**Duration:** {parsed['duration']} min")
+                        st.write(f"**Priority:** {parsed['priority']}")
+                        st.write(f"**Frequency:** {parsed['frequency']}")
+
+                    if st.button("Create Task from this", key="nl_create"):
+                        try:
+                            task_time_dt = datetime.combine(parsed['date'], parsed['time'])
+                            new_task = Task(
+                                description=parsed['description'],
+                                time=task_time_dt,
+                                priority=PriorityLevel[parsed['priority']],
+                                frequency=Frequency[parsed['frequency']],
+                                duration=parsed['duration'],
+                                pet=pet_names[parsed['pet_name']],
+                                owner_preferences={},
+                            )
+
+                            pet_schedule = next(
+                                (s for s in st.session_state.owner.schedules if s.get_pet() == pet_names[parsed['pet_name']]),
+                                None
+                            )
+
+                            if pet_schedule:
+                                pet_schedule.add_task(new_task)
+                                st.success(f"✓ Task '{parsed['description']}' created for {parsed['pet_name']}!")
+                                st.rerun()
+                            else:
+                                st.error(f"No schedule found for {parsed['pet_name']}")
+                        except Exception as e:
+                            st.error(f"Error creating task: {e}")
+                else:
+                    st.warning("Could not parse input. Examples:\n- 'Walk Fluffy at 8:30am for 20 min'\n- 'Feed Whiskers tomorrow at 5pm for 10 minutes'")
+
+            st.divider()
+
+    if st.session_state.current_pet and input_mode == "Form":
         with st.form("add_task_form", clear_on_submit=False):
             col1, col2, col3, col4 = st.columns(4)
 

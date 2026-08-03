@@ -2,6 +2,101 @@
 
 You are building **PawPal+**, a Streamlit app that helps a pet owner plan care tasks for their pet.
 
+## 🎉 Final Project Updates
+
+This project has been significantly enhanced with AI-powered features, intelligent scheduling, and comprehensive testing:
+
+### Core Features Added
+
+#### 1. **AI-Powered Conflict Resolution Agent** 🤖
+- Hybrid API + Fallback design using Claude Haiku
+- Smart detection of scheduling conflicts:
+  - **Same-pet conflicts:** Two tasks for the same pet at overlapping times
+  - **Owner-level conflicts:** Owner double-booked with multiple pets simultaneously
+- Intelligent resolution suggestions with reasoning
+- Works 100% offline with deterministic fallback rules
+- Audit trail: All resolutions logged to `agent_log.jsonl` with confidence scores
+
+#### 2. **Weighted Prioritization** ⚖️
+- Tasks weighted by importance: `(Priority × 0.4) + (Frequency × 0.3) + (Duration × 0.2)`
+- Examples:
+  - Daily medication (HIGH priority, 30 min) → weight ~2.4 (keep)
+  - One-time playtime (LOW priority, 5 min) → weight ~0.7 (reschedule)
+- Smarter conflict resolution: moves less important tasks first
+- Used in both API and fallback paths
+
+#### 3. **Natural Language Task Input** 💬
+- Type natural language instead of form filling
+- Examples:
+  - "Walk Fluffy tomorrow at 9am for 30 minutes"
+  - "Feed Whiskers in 15 minutes"
+  - "Play with Rex next week at 3pm for an hour"
+- Intelligent parsing using Claude Haiku (or regex fallback)
+- Extracts: pet, date, time, duration, priority, frequency
+
+#### 4. **Enhanced Streamlit UI** 🎨
+- **Date picker:** Schedule tasks for any date (not just today)
+- **Time input:** Direct text entry (type HH:MM or use picker)
+- **Manual conflict fixing:** 
+  - Accept AI suggestion with one click
+  - Or manually reschedule with date + time picker
+- **Conflict resolution:**
+  - Shows AI recommendations with source badge (🤖 API or ⚙️ Fallback)
+  - Displays confidence scores and detailed rationales
+  - No refresh on form input (batched submission)
+
+#### 5. **Comprehensive Testing** 🧪
+- **32 tests total** (up from 24):
+  - 19 core scheduling logic tests
+  - 5 AI agent tests
+  - 8 multi-pet conflict tests
+- Multi-pet scenarios (3-4 pets with cascading conflicts)
+- Weighted prioritization verification
+- Edge cases: same-pet + owner-level conflicts simultaneously
+
+#### 6. **Evaluation & Benchmarking** 📊
+- `evaluate_agent.py` with interactive mode selection:
+  - Mode 1: Fallback (deterministic, reproducible)
+  - Mode 2: API (Claude Haiku, detailed reasoning)
+  - Mode 3: Both (side-by-side comparison)
+- Shows clear differences between API and fallback quality
+
+### Technical Improvements
+
+- **Agent logging:** Every conflict resolution attempt logged with source, confidence, and rationale
+- **Hybrid graceful degradation:** System works with or without API key
+- **Form batching:** Streamlit forms prevent refresh-per-selection
+- **Cache clearing:** Fresh conflict detection after manual reschedules
+- **Type safety:** Better error handling and validation
+
+### Files Added/Modified
+
+**New Files:**
+- `nl_parser.py` — Natural language task parsing
+- `tests/test_multi_pet_scheduling.py` — Multi-pet test suite
+- `API_SETUP_GUIDE.md` — API key setup instructions
+- `API_VERIFICATION_SUMMARY.md` — Verification results
+- `EVALUATE_AGENT_GUIDE.md` — Agent evaluation usage guide
+
+**Modified Files:**
+- `app.py` — Added NL input, conflict resolution UI, improved forms
+- `agent.py` — Weighted prioritization in fallback rules
+- `pawpal_system.py` — Task.calculate_weight(), Task.reschedule()
+- `tests/test_agent.py` — Updated confidence levels for weighted rules
+
+### Key Metrics
+
+| Metric | Value |
+|--------|-------|
+| Total Tests | 32 ✓ |
+| Test Coverage | Core logic + agent + multi-pet scenarios |
+| Conflict Detection | Same-pet + owner-level + cascading |
+| AI Paths | API (Claude Haiku) + Fallback rules |
+| Task Input Methods | Form + Natural language |
+| Supported Pets per Schedule | 3+ (tested with 4 pets) |
+
+---
+
 ## Scenario
 
 A busy pet owner needs help staying consistent with pet care. They want an assistant that can:
