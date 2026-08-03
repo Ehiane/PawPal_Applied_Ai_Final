@@ -257,17 +257,26 @@ if st.session_state.owner:
                                     ["Task A", "Task B"],
                                     key=f"fix_choice_{idx}"
                                 )
-                                new_time = st.time_input(
-                                    "New time:",
-                                    value=task1.time if fix_choice == "Task A" else task2.time,
-                                    key=f"fix_time_{idx}"
-                                )
+                                task_ref = task1 if fix_choice == "Task A" else task2
+
+                                col_date, col_time = st.columns(2)
+                                with col_date:
+                                    new_date = st.date_input(
+                                        "New date:",
+                                        value=task_ref.time.date(),
+                                        key=f"fix_date_{idx}"
+                                    )
+                                with col_time:
+                                    new_time = st.time_input(
+                                        "New time:",
+                                        value=task_ref.time.time(),
+                                        key=f"fix_time_{idx}"
+                                    )
                                 if st.button("Apply manual fix", key=f"apply_fix_{idx}"):
-                                    task_to_fix = task1 if fix_choice == "Task A" else task2
                                     # Combine date and time
-                                    new_datetime = datetime.combine(task_to_fix.time.date(), new_time)
-                                    task_to_fix.reschedule(new_datetime)
-                                    st.success(f"✓ Rescheduled {task_to_fix.description} to {new_datetime.strftime('%I:%M %p')}")
+                                    new_datetime = datetime.combine(new_date, new_time)
+                                    task_ref.reschedule(new_datetime)
+                                    st.success(f"✓ Rescheduled {task_ref.description} to {new_datetime.strftime('%a, %b %d @ %I:%M %p')}")
                                     st.session_state[f"fix_conflict_{idx}"] = False
                                     st.rerun()
 
@@ -334,17 +343,26 @@ if st.session_state.owner:
                                     ["Task A", "Task B"],
                                     key=f"fix_owner_choice_{idx}"
                                 )
-                                new_time = st.time_input(
-                                    "New time:",
-                                    value=task1.time if fix_choice == "Task A" else task2.time,
-                                    key=f"fix_owner_time_{idx}"
-                                )
+                                task_ref = task1 if fix_choice == "Task A" else task2
+
+                                col_date, col_time = st.columns(2)
+                                with col_date:
+                                    new_date = st.date_input(
+                                        "New date:",
+                                        value=task_ref.time.date(),
+                                        key=f"fix_owner_date_{idx}"
+                                    )
+                                with col_time:
+                                    new_time = st.time_input(
+                                        "New time:",
+                                        value=task_ref.time.time(),
+                                        key=f"fix_owner_time_{idx}"
+                                    )
                                 if st.button("Apply manual fix", key=f"apply_owner_fix_{idx}"):
-                                    task_to_fix = task1 if fix_choice == "Task A" else task2
                                     # Combine date and time
-                                    new_datetime = datetime.combine(task_to_fix.time.date(), new_time)
-                                    task_to_fix.reschedule(new_datetime)
-                                    st.success(f"✓ Rescheduled {task_to_fix.description} to {new_datetime.strftime('%I:%M %p')}")
+                                    new_datetime = datetime.combine(new_date, new_time)
+                                    task_ref.reschedule(new_datetime)
+                                    st.success(f"✓ Rescheduled {task_ref.description} to {new_datetime.strftime('%a, %b %d @ %I:%M %p')}")
                                     st.session_state[f"fix_owner_conflict_{idx}"] = False
                                     st.rerun()
 
