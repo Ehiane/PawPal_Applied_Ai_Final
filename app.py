@@ -142,6 +142,7 @@ if st.session_state.owner:
                 st.session_state.last_nl_input = nl_input
                 st.session_state.nl_conversation = []
                 st.session_state.nl_parsed_data = None
+                st.session_state.task_just_created = False
 
             parser = NLTaskParser()
             pet_names = {pet.get_name(): pet for pet in st.session_state.owner.get_pets()}
@@ -166,7 +167,9 @@ if st.session_state.owner:
                         st.session_state.nl_conversation.append({"role": "assistant", "questions": questions})
 
             # Display clarifying form if we have parsed data and questions
-            if st.session_state.get("nl_conversation") and st.session_state.get("nl_parsed_data"):
+            # (but not if we just created a task and the page is refreshing)
+            if (st.session_state.get("nl_conversation") and st.session_state.get("nl_parsed_data")
+                and not st.session_state.get("task_just_created", False)):
                 parsed = st.session_state.nl_parsed_data
                 last_msg = st.session_state.nl_conversation[-1] if st.session_state.nl_conversation else {}
 
@@ -312,7 +315,7 @@ if st.session_state.owner:
                                 st.info("✓ No scheduling conflicts with existing tasks!")
 
                             # Refresh entire page to clear form and show updated schedule
-                            time.sleep(1)
+                            st.session_state.task_just_created = True
                             st.rerun()
                         else:
                             st.error(f"No schedule found for {parsed['pet_name']}")
