@@ -591,6 +591,7 @@ if st.session_state.owner:
         schedule_data = []
         for task in sorted_tasks:
             schedule_data.append({
+                "Date": task.get_task_time().strftime("%a, %b %d"),
                 "Time": task.get_task_time().strftime("%I:%M %p"),
                 "Pet": task.get_pet().get_name(),
                 "Task": task.get_description(),
