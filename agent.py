@@ -59,7 +59,7 @@ class ConflictResolutionAgent:
         Args:
             scheduler: Scheduler instance for conflict detection queries
             client: Optional Anthropic client (injected for testing); if None,
-                   checks ANTHROPIC_API_KEY upfront and constructs real client if key present
+                    checks ANTHROPIC_API_KEY upfront and constructs real client if key present
             model: LLM model to use (default: claude-haiku-4-5)
             log_path: Path to write JSONL log file
         """

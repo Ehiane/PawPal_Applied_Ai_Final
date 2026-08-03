@@ -1,10 +1,14 @@
 from datetime import datetime, timedelta
 from typing import List
+from dotenv import load_dotenv
 from pawpal_system import (
     Owner, Pet, Schedule, Task, PriorityLevel, Frequency, Scheduler,
     has_conflict, expand_recurring_task, find_all_conflicts, sort_by_time, TaskQuery
 )
 from agent import ConflictResolutionAgent
+
+# Load environment variables from .env file
+load_dotenv()
 
 
 def print_schedule_header():
