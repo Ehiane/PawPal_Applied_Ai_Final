@@ -24,7 +24,8 @@ class NLTaskParser:
         "brush", "bath", "bathe", "train", "vet", "appointment", "nail",
         "teeth", "clean", "cuddle", "sleep", "rest", "potty", "bathroom",
         "care", "check", "monitor", "dose", "pill", "treat", "snack",
-        "water", "hydrate", "meal", "breakfast", "lunch", "dinner"
+        "water", "hydrate", "meal", "breakfast", "lunch", "dinner",
+        "run", "jog", "sprint", "fetch", "jump", "swim", "hike", "game"
     }
 
     def __init__(self, client=None):
